@@ -65,14 +65,22 @@ Risk Level: [LOW / MEDIUM / HIGH]
 RULES: AWD/4WD = FLATBED ONLY. EV = Transport Mode + FLATBED ONLY. Always include dead battery override. Highlight HIGH VOLTAGE for EVs.`;
 
 async function callClaude(messages, system) {
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1500,system,messages})
-  });
-  if(!r.ok) throw new Error("API "+r.status);
-  const d = await r.json();
-  return d.content.map(b=>b.text||"").join("\n");
+  let userText = "";
+  const userMessage = messages.find(m => m.role === 'user').content;
+  if (typeof userMessage === 'string') {
+    userText = userMessage;
+  } else if (Array.isArray(userMessage)) {
+    userText = userMessage.find(item => item.type === 'text')?.text || "Analyze this vehicle";
+  }
+  const fullPrompt = encodeURIComponent(system + "\n\nUser Request: " + userText);
+  try {
+    const r = await fetch(`https://text.pollinations.ai/${fullPrompt}`);
+    if (!r.ok) throw new Error("Free server busy");
+    const responseText = await r.text();
+    return responseText;
+  } catch (error) {
+    return "ERROR: The free AI network is currently overloaded. Please try again in a few seconds.";
+  }
 }
 
 function printPDF(vehicle, result) {
